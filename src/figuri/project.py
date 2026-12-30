@@ -9,6 +9,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+import matplotlib as mpl
 import pandas as pd
 
 from . import plot_fig1, report
@@ -43,7 +44,7 @@ def _journal(a) -> list[dict]:
         {"pas": "excluderi", "confirmate": a.settings.exclude_errors, "randuri": [{"rand": p.row, "motiv": p.message} for p in a.errors]},
         {"pas": "selectie", "valori": a.settings.subset, "godeuri": len(a.points)},
         {"pas": "normalizare", "tip": report.normalize.INITIAL_OD, "formula": report.normalize.FORMULA},
-        {"pas": "rezumat", "sd": a.error_kind, "experimente": a.design.n_experiments, "inferenta": False},
+        {"pas": "rezumat", "sd": a.error_kind, "experimente": a.design.n_experiments, "inferenta": a.stats is not None},
     ]
 
 
@@ -71,6 +72,12 @@ def _write(folder: Path, source: Path, before: str, a, settings: Settings, fig) 
         a.summary.to_excel(book, sheet_name="Rezumat", index=False)
         a.experiment_means.to_excel(book, sheet_name="Medii pe experiment", index=False)
         points.to_excel(book, sheet_name="Godeuri", index=False)
+        if a.stats:
+            a.stats.anova.to_excel(book, sheet_name="ANOVA", index=False)
+            a.stats.comparisons.to_excel(book, sheet_name="Comparatii", index=False)
+    if a.stats:
+        with mpl.rc_context(plot_fig1.STYLE):
+            plot_fig1.diagnostic(a.stats).savefig(folder / "diagnostic_anova.png", dpi=200, facecolor="white")
     (folder / "raport_metode.md").write_text(report.methods(a, source.name, before), encoding="utf-8")
     (folder / "legenda_figura.txt").write_text(report.legend(a), encoding="utf-8")
     record = {

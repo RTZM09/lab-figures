@@ -11,3 +11,8 @@
 | SD este de eșantion (n−1) | Convenție standard |
 | Când există mai multe experimente, SD este doar între experimente | Un grup cu un singur experiment nu primește bară de eroare |
 | Dimensiunea implicită a figurii, 170 × 95 mm | De verificat cu cerințele revistei |
+| ANOVA folosește mediile experimentelor, cu lumina și timpul ca măsurători repetate | Decizie prudentă: aceleași culturi sunt urmărite în timp |
+| ANOVA se face pe ln(creștere %) | Decizie de proiectare: variația procentelor crește odată cu media |
+| Minimum 3 experimente pentru ANOVA | Prag uzual, ales de noi; mai multe experimente dau concluzii mai sigure |
+| Comparațiile planificate sunt fiecare lumină față de Dark, la fiecare timp, corectate Holm | De confirmat de cercetătoare |
+| Independența experimentelor este declarată de utilizatoare | Programul nu o poate verifica din date |

@@ -160,6 +160,34 @@ def read_table(path, sheet: str | None = None) -> pd.DataFrame:
     return table
 
 
+_WIDE = re.compile(r"^(od600|od600t0|od600initial)(?:g|godeu|godeul)(\d+)$")
+
+
+def to_long(table: pd.DataFrame) -> pd.DataFrame:
+    """Transforma tabelul cu godeurile alaturate (OD600 G1, OD600 G2…) intr-un rand pe godeu.
+
+    Tabelele care au deja un rand pe godeu sunt intoarse neschimbate.
+    """
+    wells: dict[int, dict[str, str]] = {}
+    for column in table.columns:
+        match = _WIDE.match(_key(column))
+        if match:
+            wells.setdefault(int(match[2]), {})["OD600" if match[1] == "od600" else "OD600_t0"] = column
+    if not any(len(pair) == 2 for pair in wells.values()):
+        return table
+    used = {column for pair in wells.values() for column in pair.values()}
+    names = {"technical_replicate_id", "OD600", "OD600_t0"}
+    shared = [c for c in table.columns if c not in used and c not in names]
+    parts = []
+    for number, pair in sorted(wells.items()):
+        part = table[shared].copy()
+        part["technical_replicate_id"] = f"G{number}"
+        for name in ("OD600_t0", "OD600"):
+            part[name] = table[pair[name]] if name in pair else None
+        parts.append(part)
+    return pd.concat([p.astype(object) for p in parts]).sort_values(ROW, kind="stable").reset_index(drop=True)
+
+
 def apply_mapping(table: pd.DataFrame, mapping: dict[str, str | None]) -> pd.DataFrame:
     data = pd.DataFrame({ROW: table[ROW]})
     for name in COLUMNS:

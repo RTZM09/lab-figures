@@ -6,7 +6,7 @@ a = Analysis(
     pathex=[str(root / "src")],
     datas=[(str(root / "src" / "figuri" / "resurse"), "figuri/resurse")],
     hiddenimports=["figuri.ui.window", "openpyxl", "matplotlib.backends.backend_pdf", "matplotlib.backends.backend_svg"],
-    excludes=["tkinter", "scipy", "pytest", "IPython"],
+    excludes=["tkinter", "pytest", "IPython"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, a.binaries, a.datas, name="Figuri-OD600", console=False, upx=False)

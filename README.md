@@ -12,7 +12,9 @@ grupate (medie ± SD, puncte individuale) și salvează figura editabilă împre
 - Rândurile excluse, lipsa blank-ului și numitorii apropiați de zero sunt semnalate, nu ascunse.
 - Aceleași date și setări dau aceleași valori. Ipotezele sunt în [docs/ipoteze.md](docs/ipoteze.md).
 
-Versiunea curentă face un singur tip de figură (creștere relativă, condiții de lumină × timp) și **nu** face teste statistice.
+- ANOVA cu doi factori (statsmodels) este disponibilă doar de la 3 experimente independente, complete și confirmate, nu pe godeuri.
+
+Versiunea curentă face un singur tip de figură (creștere relativă, condiții de lumină × timp).
 Verifică rezultatele înainte de publicare.
 
 ## Dezvoltare

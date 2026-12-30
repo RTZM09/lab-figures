@@ -24,6 +24,7 @@ def create_app():
 
 def autotest(folder) -> int:
     """Parcurge toti pasii cu date sintetice; folosit pentru verificarea fisierului .exe."""
+    from figuri import template
     from figuri.ui.window import MainWindow
 
     folder = Path(folder)
@@ -50,6 +51,20 @@ def autotest(folder) -> int:
         saved = window.saved_folder
         ok = not raised and saved is not None and all((saved / f"figura1.{e}").stat().st_size > 1000 for e in ("svg", "pdf", "png"))
         text = f"OK {saved}" if ok else "\n".join(["ESEC", window.save_page.result.text(), *raised])
+
+        # al doilea parcurs: trei experimente sintetice si ANOVA
+        path = folder / "exemplu_3_experimente.xlsx"
+        template.write_example(path, experiments=3)
+        window.open_file(path)
+        window.check_page.independent_box.click()
+        shot("anova_pas2.png")
+        window.next_button.click()
+        shot("anova_pas3.png")
+        window.next_button.click()
+        window.save_page.save_button.click()
+        saved = window.saved_folder
+        if ok and (raised or saved is None or not (saved / "diagnostic_anova.png").exists()):
+            ok, text = False, "\n".join(["ESEC la ANOVA", window.save_page.result.text(), *raised])
         window.close()
     except Exception:
         ok, text = False, "ESEC\n" + traceback.format_exc()

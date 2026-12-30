@@ -23,14 +23,14 @@ def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def test_template_has_45_rows_without_measurements(tmp_path):
+def test_template_has_one_row_per_condition_with_wells_side_by_side(tmp_path):
     path = tmp_path / "sablon.xlsx"
     template.write_template(path)
     ws = openpyxl.load_workbook(path)["Date"]
     head = [c.value for c in ws[1]]
     rows = list(ws.iter_rows(min_row=2, values_only=True))
-    assert len(rows) == 45
-    for name in ("OD600_t0", "OD600", "blank"):
+    assert len(rows) == 15
+    for name in ("OD600_t0 G1", "OD600_t0 G2", "OD600_t0 G3", "OD600 G1", "OD600 G2", "OD600 G3", "blank"):
         assert all(r[head.index(name)] is None for r in rows)
     a = analyze(path, Settings())
     assert a.missing_columns == [] and a.points.empty
@@ -145,3 +145,32 @@ def test_failed_save_leaves_no_partial_folder(example, tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disc plin"):
         project.save(example, Settings(), tmp_path / "out", "x")
     assert not any((tmp_path / "out").iterdir())
+
+
+def test_report_and_legend_describe_the_anova(tmp_path):
+    path = tmp_path / "e.xlsx"
+    template.write_example(path, experiments=3)
+    a = analyze(path, Settings(independent_confirmed=True))
+    text = report.methods(a, "e.xlsx", "abc")
+    for part in ("măsurători repetate", "Holm", "statsmodels", "Blue / Dark", "F(8, 16)", "sfericitate"):
+        assert part in text
+    assert "No statistical inference" not in report.legend(a)
+    assert "repeated-measures ANOVA" in report.legend(a)
+    folder = project.save(path, a.settings, tmp_path / "r", "x")
+    assert (folder / "diagnostic_anova.png").exists()
+    assert {"ANOVA", "Comparatii"} <= set(openpyxl.load_workbook(folder / "tabele.xlsx").sheetnames)
+
+
+def test_no_anova_files_without_anova(example, tmp_path):
+    folder = project.save(example, Settings(), tmp_path, "x")
+    assert not (folder / "diagnostic_anova.png").exists()
+    assert "ANOVA" not in openpyxl.load_workbook(folder / "tabele.xlsx").sheetnames
+
+
+def test_projects_saved_by_first_version_still_open(example, tmp_path):
+    import json
+    folder = project.save(example, Settings(), tmp_path, "x")
+    record = json.loads((folder / "proiect.json").read_text(encoding="utf-8"))
+    del record["setari"]["independent_confirmed"]
+    (folder / "proiect.json").write_text(json.dumps(record), encoding="utf-8")
+    assert project.load(folder)[1] == Settings()

@@ -84,14 +84,6 @@ def test_cultures_inside_one_experiment_do_not_raise_biological_n(write_csv):
     assert "culturi_in_experiment" in codes(a)
 
 
-@pytest.mark.parametrize("n_exp", [1, 3])
-def test_inference_is_never_enabled_automatically(write_csv, n_exp):
-    rows = [well(f"G{i}", exp=f"EXP{e}", t0=.1 + i / 100) for e in range(n_exp) for i in range(3)]
-    a = run(write_csv(rows))
-    assert a.design.inference_allowed is False
-    assert ("pseudoreplicare" in a.design.reason) == (n_exp == 1)
-
-
 def test_missing_blank_requires_explicit_choice(write_csv):
     path = write_csv([well()[:-1]], cols=COLS[:-1])
     a = analyze(path, Settings())
@@ -187,3 +179,28 @@ def test_synthetic_ids_are_flagged(write_csv):
 def test_same_input_gives_identical_results(write_csv):
     path = write_csv([well("G1", t0=.11), well("G2", od=.33)])
     pd.testing.assert_frame_equal(run(path).summary, run(path).summary)
+
+
+WIDE = ["experiment_id", "strain", "wavelength", "time_h", "OD600_t0 G1", "OD600_t0 G2", "OD600 G1", "OD600 G2", "blank"]
+
+
+def test_wells_side_by_side_equal_one_row_per_well(write_csv):
+    wide = run(write_csv([("EXP1", "WT", "Dark", 24, .1, .2, .3, .4, .05)], cols=WIDE, name="w.csv"))
+    long = run(write_csv([well("G1", t0=.1, od=.3, blank=.05), well("G2", t0=.2, od=.4, blank=.05)]))
+    pd.testing.assert_frame_equal(wide.summary, long.summary)
+    assert list(wide.points.technical_replicate_id) == ["G1", "G2"]
+    assert len(wide.view) == 1
+
+
+def test_error_in_wide_table_names_row_and_well(write_csv):
+    a = run(write_csv([("EXP1", "WT", "Dark", 24, .1, .2, .3, "", .05)], cols=WIDE))
+    [error] = a.errors
+    assert error.row == 2 and "G2" in error.message
+    assert len(a.points) == 1
+
+
+def test_replicates_written_as_treatment_are_explained(write_csv):
+    a = run(write_csv([well("", treat=f"R{i}") for i in (1, 2, 3)]))
+    assert "replici_ca_tratament" in codes(a)
+    real = run(write_csv([well(treat="CAF"), well(treat="CGA")]))
+    assert "replici_ca_tratament" not in codes(real)

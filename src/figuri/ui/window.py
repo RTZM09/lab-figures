@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .. import importer, project, template
+from .. import __version__, importer, project, template
 from ..pipeline import AnalysisBlocked, Settings, analyze, require_ready
 from ..plot_fig1 import FigureOptions
 from .pages import CheckPage, FigurePage, SavePage, StartPage
@@ -50,7 +50,7 @@ QTableWidget { background: white; border: 1px solid #d5dae0; }
 class MainWindow(QMainWindow):
     def __init__(self, output_dir=None):
         super().__init__()
-        self.setWindowTitle("Figuri OD600")
+        self.setWindowTitle(f"Figuri OD600 {__version__}")
         self.resize(1120, 760)
         self.setStyleSheet(STYLE)
         documents = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or str(Path.home())

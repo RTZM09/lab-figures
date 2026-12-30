@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from ..importer import COLUMNS, LABELS, REQUIRED, ROW, is_empty
 from ..plot_fig1 import FigureOptions, build
+from ..stats import format_p
 from ..validation import ERROR
 
 
@@ -94,7 +95,7 @@ class CheckPage(QWidget):
         row.addWidget(QLabel("Foaia din Excel:"))
         self.sheet_box = QComboBox()
         self.sheet_box.activated.connect(lambda: self.changed.emit({"sheet": self.sheet_box.currentText(), "mapping": None, "subset": None,
-                                                                    "blank_mode": None, "exclude_errors": False}))
+                                                                    "blank_mode": None, "exclude_errors": False, "independent_confirmed": False}))
         row.addWidget(self.sheet_box)
         row.addStretch()
         layout.addWidget(self.sheet_row)
@@ -121,7 +122,7 @@ class CheckPage(QWidget):
         self.subset_group = QGroupBox("Ce date intră în această figură?")
         col = QVBoxLayout(self.subset_group)
         self.subset_box = QComboBox()
-        self.subset_box.currentIndexChanged.connect(lambda: self.changed.emit({"subset": self.subset_box.currentData()}))
+        self.subset_box.currentIndexChanged.connect(lambda: self.changed.emit({"subset": self.subset_box.currentData(), "independent_confirmed": False}))
         col.addWidget(self.subset_box)
 
         self.problem_group = QGroupBox("Ce am observat în date")
@@ -134,7 +135,15 @@ class CheckPage(QWidget):
         self.exclude_box.clicked.connect(lambda on: self.changed.emit({"exclude_errors": on}))
         col.addWidget(self.exclude_box)
 
-        for group in (self.mapping_group, self.blank_group, self.subset_group, self.problem_group):
+        self.anova_group = QGroupBox("Test statistic: ANOVA cu doi factori (lumină × timp)")
+        col = QVBoxLayout(self.anova_group)
+        self.anova_label = label("")
+        col.addWidget(self.anova_label)
+        self.independent_box = QCheckBox("Confirm: fiecare experiment a fost refăcut separat, cu altă cultură de pornire")
+        self.independent_box.clicked.connect(lambda on: self.changed.emit({"independent_confirmed": on}))
+        col.addWidget(self.independent_box)
+
+        for group in (self.mapping_group, self.blank_group, self.subset_group, self.problem_group, self.anova_group):
             layout.addWidget(group)
 
         layout.addWidget(label("Datele din fișier (rândurile cu erori sunt colorate)", "section"))
@@ -151,7 +160,7 @@ class CheckPage(QWidget):
 
     def _mapping_changed(self):
         self.changed.emit({"mapping": {n: b.currentData() for n, b in self.mapping_boxes.items()}, "subset": None,
-                           "blank_mode": None, "exclude_errors": False})
+                           "blank_mode": None, "exclude_errors": False, "independent_confirmed": False})
 
     def show_analysis(self, a, sheets: list[str], blocked: str, new_file: bool) -> None:
         widgets = [self.sheet_box, self.subset_box, *self.mapping_boxes.values()]
@@ -165,6 +174,11 @@ class CheckPage(QWidget):
         if a.settings.sheet:
             self.sheet_box.setCurrentText(a.settings.sheet)
         columns = [c for c in a.table.columns if c != ROW]
+        self.anova_group.setVisible(not blocked)
+        if a.design:
+            self.anova_label.setText(a.design.reason)
+            self.independent_box.setEnabled(a.design.can_test)
+        self.independent_box.setChecked(a.settings.independent_confirmed)
         for name, box in self.mapping_boxes.items():
             box.clear()
             box.addItem("(nu există)", None)
@@ -203,15 +217,16 @@ class CheckPage(QWidget):
         else:
             n = a.design.n_experiments
             self.status.setText(f"Datele sunt gata: {len(a.points)} godeuri, "
-                                + ("un experiment." if n == 1 else f"{n} experimente independente.") + " Apasă „Continuă”.")
+                                + ("un experiment." if n == 1 else f"{n} experimente.") + " Apasă „Continuă”.")
         self.status.setProperty("ok", not blocked)
         self.status.style().polish(self.status)
-        self._fill_table(a, columns, {p.row for p in errors})
+        self._fill_table(a, {p.row for p in errors})
         for w in widgets:
             w.blockSignals(False)
 
-    def _fill_table(self, a, columns, bad_rows):
-        view = a.table.head(2000)
+    def _fill_table(self, a, bad_rows):
+        view = a.view.head(2000)
+        columns = [c for c in view.columns if c != ROW]
         self.table.setColumnCount(len(columns))
         self.table.setHorizontalHeaderLabels(columns)
         self.table.setRowCount(len(view))
@@ -296,8 +311,16 @@ class FigurePage(QWidget):
         buffer = io.BytesIO()
         build(analysis, FigureOptions(**self.options())).savefig(buffer, format="png", dpi=200, facecolor="white")
         self._pixmap.loadFromData(buffer.getvalue())
-        self.note.setText(analysis.design.reason)
+        self.note.setText(self._summary(analysis))
         self._fit()
+
+    @staticmethod
+    def _summary(a) -> str:
+        if not a.stats:
+            return a.design.reason
+        lines = [f"ANOVA, {a.stats.n_experiments} experimente:"]
+        lines += [f"{r.efect}: F({r.df1}, {r.df2}) = {r.F:.1f}, {format_p(r.p)}" for r in a.stats.anova.itertuples()]
+        return "\n".join(lines) + "\n\nComparațiile cu Dark, intervalele de încredere și verificările sunt în raportul salvat."
 
     def _fit(self):
         if not self._pixmap.isNull():
@@ -334,7 +357,7 @@ class SavePage(QWidget):
             "•  figura1.svg și figura1.pdf: figura editabilă (Illustrator, Inkscape, PowerPoint)\n"
             "•  figura1.png: imagine la 600 dpi\n"
             "•  legenda_figura.txt: propunere de legendă în engleză\n"
-            "•  raport_metode.md: ce s-a calculat și de ce nu există teste statistice\n"
+            "•  raport_metode.md: ce s-a calculat și rezultatele ANOVA sau motivul pentru care lipsesc\n"
             "•  tabele.xlsx: medii, SD, n și toate godeurile\n"
             "•  original: o copie neschimbată a fișierului tău"))
         self.result = label("", "status")

@@ -20,9 +20,8 @@ def experiment_means(points: pd.DataFrame) -> pd.DataFrame:
     return cultures.groupby([*GROUP, "experiment_id"], as_index=False)["crestere_pct"].mean()
 
 
-def summarize(points: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, str]:
-    """(rezumat, medii pe experiment, sursa SD). Sursa SD este aceeasi pentru toata figura."""
-    means = experiment_means(points)
+def summarize(points: pd.DataFrame, means: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+    """(rezumat, sursa SD). Sursa SD este aceeasi pentru toata figura."""
     kind = EXPERIMENTS if points["experiment_id"].nunique() > 1 else TECHNICAL
     unit = means if kind == EXPERIMENTS else points
     # pandas .std() foloseste ddof=1 (SD de esantion)
@@ -31,4 +30,4 @@ def summarize(points: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, str]:
     summary = summary.merge(counts, on=GROUP)
     order = condition_order(points["wavelength"])
     summary = summary.sort_values(GROUP, key=lambda s: s.map(order.index) if s.name == "wavelength" else s)
-    return summary.sort_values("time_h", kind="stable").reset_index(drop=True), means, kind
+    return summary.sort_values("time_h", kind="stable").reset_index(drop=True), kind

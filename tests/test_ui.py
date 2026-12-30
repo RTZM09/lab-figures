@@ -116,3 +116,24 @@ def test_autotest_reports_errors_raised_inside_buttons(app, tmp_path, monkeypatc
     monkeypatch.setattr(project, "save", boom)
     assert autotest(tmp_path / "t") == 1
     assert "modul lipsa" in (tmp_path / "t" / "rezultat.txt").read_text(encoding="utf-8")
+
+
+def test_anova_needs_the_independence_tick(win, tmp_path):
+    path = tmp_path / "e.xlsx"
+    template.write_example(path, experiments=3)
+    win.open_file(path)
+    page = win.check_page
+    assert page.anova_group.isVisible() and page.independent_box.isEnabled()
+    assert not page.independent_box.isChecked() and win.analysis.stats is None
+    page.independent_box.click()
+    assert win.analysis.stats is not None
+    win.next_button.click()
+    assert "p =" in win.figure_page.note.text() or "p <" in win.figure_page.note.text()
+
+
+def test_anova_tick_is_locked_for_a_single_experiment(win, tmp_path):
+    path = tmp_path / "e.xlsx"
+    template.write_example(path)
+    win.open_file(path)
+    assert not win.check_page.independent_box.isEnabled()
+    assert "pseudoreplicare" in win.check_page.anova_label.text()

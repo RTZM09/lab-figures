@@ -9,6 +9,7 @@ import numpy as np
 from matplotlib import font_manager
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from scipy.stats import probplot
 
 from .describe import EXPERIMENTS, condition_order
 from .resources import resource
@@ -94,6 +95,24 @@ def _build(analysis, o: FigureOptions) -> Figure:
         fig.text(0.5, 0.5, "SYNTHETIC DATA – NOT RESULTS", ha="center", va="center", fontsize=18, color="#b00020",
                  alpha=0.35, rotation=18, zorder=10)
     return fig
+
+
+def diagnostic(stats) -> Figure:
+    """Reziduurile modelului: imprastiere fata de valorile estimate si grafic Q-Q."""
+    with mpl.rc_context(STYLE):
+        fig = Figure(figsize=(170 / 25.4, 75 / 25.4), layout="constrained")
+        FigureCanvasAgg(fig)
+        left, right = fig.subplots(1, 2)
+        left.axhline(0, color=GRID, linewidth=0.8)
+        left.scatter(stats.fitted, stats.residuals, s=10, color="#2f62c9")
+        left.set(xlabel="Valoare estimată, ln(creștere %)", ylabel="Reziduu", title="Reziduuri")
+        (theory, ordered), (slope, intercept, _) = probplot(stats.residuals)
+        right.plot(theory, intercept + slope * theory, color=INK, linewidth=0.8)
+        right.scatter(theory, ordered, s=10, color="#2f62c9")
+        right.set(xlabel="Cuantile normale", ylabel="Reziduu", title="Q-Q normal")
+        for ax in (left, right):
+            ax.spines[["top", "right"]].set_visible(False)
+        return fig
 
 
 def export(fig: Figure, folder: Path, stem: str = "figura1") -> None:

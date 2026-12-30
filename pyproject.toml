@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "figuri-od600"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Figuri OD600 reproductibile: import, verificare, analiza descriptiva, export"
 requires-python = ">=3.12"
-dependencies = ["PySide6-Essentials", "pandas", "openpyxl", "matplotlib"]
+dependencies = ["PySide6-Essentials", "pandas", "openpyxl", "matplotlib", "scipy", "statsmodels"]
 
 [project.scripts]
 figuri-od600 = "figuri.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "figuri.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

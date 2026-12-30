@@ -2,25 +2,24 @@
 from __future__ import annotations
 
 import platform
-from importlib.metadata import PackageNotFoundError, version
 
 import matplotlib
 import numpy
 import pandas
+import scipy
+import statsmodels
 
-from . import normalize
+from . import __version__, normalize
 from .describe import EXPERIMENTS
+from .stats import format_p
 from .pipeline import BLANK_MODES, Analysis
 from .validation import ERROR
 
 
 def versions() -> dict[str, str]:
-    try:
-        app = version("figuri-od600")
-    except PackageNotFoundError:
-        app = "0.1.0"
-    return {"aplicatie": app, "python": platform.python_version(), "numpy": numpy.__version__,
-            "pandas": pandas.__version__, "matplotlib": matplotlib.__version__}
+    return {"aplicatie": __version__, "python": platform.python_version(), "numpy": numpy.__version__,
+            "pandas": pandas.__version__, "matplotlib": matplotlib.__version__,
+            "scipy": scipy.__version__, "statsmodels": statsmodels.__version__}
 
 
 def blank_mode(a: Analysis) -> str:
@@ -40,6 +39,30 @@ def sd_name(a: Analysis) -> str:
     return "SD între experimente" if a.error_kind == EXPERIMENTS else "SD tehnic"
 
 
+def anova_section(a: Analysis) -> list[str]:
+    s = a.stats
+    out = ["", "## ANOVA lumină × timp", "", a.design.reason, "",
+           "- Unitatea de analiză: experimentul. Godeurile sunt mediate înainte și nu cresc gradele de libertate.",
+           "- Model: ANOVA cu măsurători repetate pentru ambii factori (statsmodels `AnovaRM`), pentru că toate condițiile și toți "
+           "timpii provin din aceleași experimente.",
+           "- Scară: ln(creștere %), stabilită dinainte, pentru că variația procentelor crește odată cu media.", "",
+           "| Efect | F | p | p prudent |", "|---|---|---|---|"]
+    out += [f"| {r.efect} | F({r.df1}, {r.df2}) = {r.F:.2f} | {format_p(r.p)} | {format_p(r.p_conservator)} |" for r in s.anova.itertuples()]
+    out += ["", "„p prudent” folosește limita inferioară a corecției Greenhouse–Geisser. Cu puține experimente, ipoteza de "
+            "sfericitate nu poate fi verificată fiabil; dacă cele două coloane duc la concluzii diferite, rezultatul este nesigur."]
+    if len(s.comparisons):
+        out += ["", "### Fiecare lumină față de Dark, la fiecare timp", "",
+                f"Raport între creșteri (1 = fără diferență), cu experimentul ca bloc. Valorile p sunt corectate Holm pentru "
+                f"{len(s.comparisons)} comparații; intervalele de încredere sunt simultane, 95% (Bonferroni).", "",
+                "| Timp (h) | Comparație | Raport | IC 95% | p corectat |", "|---|---|---|---|---|"]
+        out += [f"| {r.time_h:g} | {r.comparatie} | {r.raport:.2f} | {r.ic_jos:.2f}–{r.ic_sus:.2f} | {format_p(r.p_holm)} |"
+                for r in s.comparisons.itertuples()]
+    out += ["", "### Verificarea modelului", "",
+            f"Shapiro–Wilk pe reziduuri: {format_p(s.shapiro_p)}. Vezi și `diagnostic_anova.png`. Cu puține experimente, aceste verificări "
+            "pot rata abateri reale. Un p mare nu dovedește că nu există diferență."]
+    return out
+
+
 def methods(a: Analysis, source_name: str, sha256: str) -> str:
     out = ["# Raport de metode – Figura 1", ""]
     if a.synthetic:
@@ -50,7 +73,7 @@ def methods(a: Analysis, source_name: str, sha256: str) -> str:
         "## Datele", "",
         f"- Fișier sursă (copiat nemodificat în `original/`): `{source_name}`",
         f"- Amprentă SHA-256: `{sha256}`",
-        f"- Rânduri în fișier: {len(a.table)}; godeuri folosite în figură: {len(a.points)}",
+        f"- Rânduri în fișier: {len(a.view)}; godeuri folosite în figură: {len(a.points)}",
         f"- Selecție: {', '.join(f'{names[k]} = {v}' for k, v in used.items()) or 'toate datele'}",
         "- Coloane folosite: " + ", ".join(f"{k} ← „{v}”" for k, v in a.mapping.items() if v), "",
         "## Ce s-a calculat, în ordine", "",
@@ -69,7 +92,8 @@ def methods(a: Analysis, source_name: str, sha256: str) -> str:
             f"| Lumină | Timp (h) | n tehnic | n biologic | Medie (%) | {sd_name(a)} (%) |", "|---|---|---|---|---|---|"]
     out += [f"| {r.wavelength} | {r.time_h:g} | {r.n_tehnic} | {r.n_biologic} | {r.medie:.2f} | {_sd(r.sd)} |"
             for r in a.summary.itertuples()]
-    out += ["", "## De ce nu există teste statistice", "", a.design.reason, "", "## Verificarea datelor", ""]
+    out += anova_section(a) if a.stats else ["", "## De ce nu există teste statistice", "", a.design.reason]
+    out += ["", "## Verificarea datelor", ""]
     for p in a.problems:
         where = f"rândul {p.row}: " if p.row else ""
         out.append(f"- [{'EXCLUS' if p.level == ERROR else 'AVERTISMENT'}] {where}{p.message}")
@@ -92,7 +116,12 @@ def legend(a: Analysis) -> str:
         n = _range(a.summary["n_tehnic"])
         text += (f"Bars show the mean and error bars the standard deviation of {n} technical wells from a single experiment "
                  "(biological n = 1); points are individual wells. ")
-    text += "No statistical inference was performed."
+    if a.stats:
+        text += (f"Effects of light and time were tested by two-way repeated-measures ANOVA on ln-transformed experiment means "
+                 f"(n = {a.stats.n_experiments} independent experiments)")
+        text += ", with Holm-corrected comparisons against Dark at each time." if len(a.stats.comparisons) else "."
+    else:
+        text += "No statistical inference was performed."
     if a.error_kind == EXPERIMENTS and a.summary["sd"].isna().any():
         text += " Groups with a single experiment have no error bar."
     if a.synthetic:

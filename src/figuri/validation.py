@@ -1,6 +1,7 @@
 """Verificari de integritate. Orice rand exclus este raportat cu numarul lui din fisier."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import pandas as pd
@@ -44,7 +45,7 @@ def blank_is_missing(data: pd.DataFrame) -> bool:
     return all(is_empty(v) for v in data["blank"])
 
 
-def check(data: pd.DataFrame, use_blank_column: bool, threshold: float) -> tuple[pd.DataFrame, list[Problem]]:
+def check(data: pd.DataFrame, use_blank_column: bool, threshold: float, wide: bool = False) -> tuple[pd.DataFrame, list[Problem]]:
     """Intoarce randurile valide (numerice) si lista completa a problemelor."""
     problems: list[Problem] = []
     good: list[dict] = []
@@ -88,7 +89,8 @@ def check(data: pd.DataFrame, use_blank_column: bool, threshold: float) -> tuple
                 errors.append(("numitor", f"OD600 inițial minus blank = {denominator:.4g}, sub pragul {threshold:g}; "
                                "procentul nu poate fi calculat fiabil"))
         if errors:
-            problems.append(Problem(ERROR, errors[0][0], "; ".join(m for _, m in errors) + ".", row))
+            well = f"godeul {clean['technical_replicate_id']}: " if wide else ""
+            problems.append(Problem(ERROR, errors[0][0], well + "; ".join(m for _, m in errors) + ".", row))
         else:
             good.append(clean)
 
@@ -101,6 +103,20 @@ def check(data: pd.DataFrame, use_blank_column: bool, threshold: float) -> tuple
                                     "nu se poate ști care valoare este corectă.", int(row)))
         valid = valid[~copies].reset_index(drop=True)
     return valid, problems
+
+
+_REPLICATE = re.compile(r"^(g|r|t|rep|replica|replicate|godeu|godeul)?[\s._-]*\d$", re.IGNORECASE)
+
+
+def replicate_in_subset(valid: pd.DataFrame) -> list[Problem]:
+    """Replicile notate la tulpina sau tratament ar fi luate drept seturi de date diferite."""
+    for column in ("strain", "treatment"):
+        values = set(valid[column]) - {""}
+        if len(values) > 1 and all(_REPLICATE.match(v) for v in values):
+            return [Problem(WARNING, "replici_ca_tratament", f"Coloana {LABELS[column]} conține {', '.join(sorted(values))}, care "
+                            "par numere de replici. Scrie replicile la godeu (G1, G2, G3); altfel sunt tratate ca date diferite "
+                            "și poate fi aleasă doar una.")]
+    return []
 
 
 def design_warnings(points: pd.DataFrame) -> list[Problem]:
@@ -121,6 +137,10 @@ def design_warnings(points: pd.DataFrame) -> list[Problem]:
     expected = points["wavelength"].nunique() * points["time_h"].nunique()
     if len(sizes) < expected:
         out.append(Problem(WARNING, "grup_lipsa", f"Lipsesc date pentru {expected - len(sizes)} combinații lumină × timp."))
+    per_group = points.groupby(["experiment_id", "wavelength", "time_h"]).size()
+    if points["experiment_id"].nunique() > 1 and (per_group == 1).all():
+        out.append(Problem(WARNING, "un_godeu_pe_experiment", "Fiecare experiment are câte un singur godeu. Dacă sunt de fapt godeuri "
+                           "din aceeași cultură, scrie același experiment la toate și numește-le G1, G2, G3."))
     if points.groupby("experiment_id")["biological_replicate_id"].nunique().max() > 1:
         out.append(Problem(WARNING, "culturi_in_experiment", "Există mai multe culturi în același experiment. Ele nu cresc n biologic: "
                            "dacă au fost experimente independente, dă-le identificatori de experiment diferiți."))

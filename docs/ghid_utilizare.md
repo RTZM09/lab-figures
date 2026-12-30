@@ -17,27 +17,37 @@
 
 ## Coloanele tabelului
 
+Fiecare rând este o condiție de lumină la un anumit timp, cu cele 3 godeuri unul lângă altul.
+
 | Coloană | Ce scrii |
 |---|---|
-| `experiment_id` | Experimentul independent: EXP1, EXP2… |
-| `technical_replicate_id` | Godeul: G1, G2, G3 |
-| `strain`, `treatment` | Tulpina și tratamentul (opțional) |
+| `experiment_id` | Experimentul independent: EXP1, EXP2… Rămâne același pentru cele 3 godeuri |
+| `strain`, `treatment` | Tulpina și tratamentul (opțional). **Nu** scrie aici numărul replicii |
 | `wavelength` | Dark, Red, Green, Yellow, Blue |
 | `time_h` | Timpul în ore |
-| `OD600_t0` | OD600 inițial al aceluiași godeu |
-| `OD600` | OD600 măsurat la timpul respectiv |
+| `OD600_t0 G1`, `G2`, `G3` | OD600 inițial al fiecărui godeu |
+| `OD600 G1`, `G2`, `G3` | OD600 măsurat la timpul respectiv, în aceleași godeuri |
 | `blank` | Valoarea blank-ului; goală dacă a fost deja scăzut |
+
+Tabelele din prima versiune, cu un rând pentru fiecare godeu, funcționează în continuare.
 
 ## Cum adaugi experimente independente
 
 1. Fă o copie a tabelului Excel; originalul rămâne cum este.
-2. În copie, adaugă rândurile noi sub cele vechi, cu `EXP2`, `EXP3`… în `experiment_id`.
+2. În copie, copiază rândurile sub cele vechi, scrie `EXP2` (apoi `EXP3`…) în `experiment_id` și completează valorile noi.
 3. Alege copia în program.
 
-Programul calculează întâi media godeurilor din fiecare experiment, apoi media și SD între experimente. Trei godeuri din același
-experiment nu devin experimente diferite dacă le schimbi numele: scrie EXP2 doar pentru un experiment refăcut independent.
+Programul calculează întâi media godeurilor din fiecare experiment, apoi media și SD între experimente. Scrie EXP2 doar pentru un
+experiment refăcut cu altă cultură de pornire. Trei godeuri din aceeași cultură nu devin experimente dacă le schimbi numele.
 
-## De ce nu apar asteriscuri
+## ANOVA cu doi factori (lumină × timp)
 
-Godeurile dintr-un singur experiment arată cât de precisă este măsurarea, nu dacă efectul se repetă. Un test statistic pe ele ar
-părea mai sigur decât este. Raportul salvat explică acest lucru pentru datele tale.
+Se poate calcula când există cel puțin 3 experimente independente, fiecare cu toate luminile și toți timpii. La pasul 2 bifezi
+confirmarea că experimentele au fost refăcute separat. Rezultatele apar la pasul 3 și, complet, în `raport_metode.md` și `tabele.xlsx`:
+
+- efectul luminii, al timpului și interacțiunea lor;
+- comparația fiecărei lumini cu Dark la fiecare timp, ca raport, cu interval de încredere și p corectat;
+- `diagnostic_anova.png`, pentru verificarea modelului.
+
+Dacă ai un singur experiment, ANOVA rămâne blocată: godeurile arată cât de precisă este măsurarea, nu dacă efectul se repetă. Un test
+pe ele ar părea mai sigur decât este. Figura nu primește asteriscuri; folosește valorile din raport.
