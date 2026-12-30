@@ -1,0 +1,44 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+      - run: pip install -r requirements.lock.txt
+      - run: python -m pytest -q
+      - run: pyinstaller --noconfirm packaging/figuri.spec
+      - name: Proba .exe (parcurge toti pasii cu date sintetice)
+        run: |
+          $p = Start-Process dist\Figuri-OD600.exe -ArgumentList '--autotest','proba' -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'Proba a depasit 3 minute' }
+          Get-Content proba\rezultat.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { throw "Cod de iesire $($p.ExitCode)" }
+          (Get-FileHash dist\Figuri-OD600.exe -Algorithm SHA256).Hash.ToLower() + "  Figuri-OD600.exe" | Tee-Object dist\SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Figuri-OD600
+          path: |
+            dist/
+            proba/
+      - name: Publicare
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/Figuri-OD600.exe dist/SHA256.txt --title "Figuri OD600 $env:GITHUB_REF_NAME" --notes "Descarca Figuri-OD600.exe si porneste-l cu dublu-click. Ghid: docs/ghid_utilizare.md"

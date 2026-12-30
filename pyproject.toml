@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "figuri-od600"
+version = "0.1.0"
+description = "Figuri OD600 reproductibile: import, verificare, analiza descriptiva, export"
+requires-python = ">=3.12"
+dependencies = ["PySide6-Essentials", "pandas", "openpyxl", "matplotlib"]
+
+[project.scripts]
+figuri-od600 = "figuri.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+figuri = ["resurse/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
