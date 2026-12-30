@@ -105,3 +105,14 @@ def test_autotest_command_exports(app, tmp_path):
     from figuri.__main__ import autotest
     assert autotest(tmp_path / "t") == 0
     assert (tmp_path / "t" / "rezultat.txt").read_text(encoding="utf-8").startswith("OK")
+
+
+def test_autotest_reports_errors_raised_inside_buttons(app, tmp_path, monkeypatch):
+    from figuri import project
+    from figuri.__main__ import autotest
+
+    def boom(*_):
+        raise RuntimeError("modul lipsa")
+    monkeypatch.setattr(project, "save", boom)
+    assert autotest(tmp_path / "t") == 1
+    assert "modul lipsa" in (tmp_path / "t" / "rezultat.txt").read_text(encoding="utf-8")

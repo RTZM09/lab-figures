@@ -47,15 +47,15 @@ def _journal(a) -> list[dict]:
     ]
 
 
-def save(source, settings: Settings, parent, name: str) -> Path:
-    """Recalculeaza totul din fisier si scrie un folder nou. Nu suprascrie nimic."""
-    source = Path(source)
-    before = sha256(source)
-    a = analyze(source, settings)
-    require_ready(a)
-    fig = plot_fig1.build(a, plot_fig1.FigureOptions(**settings.figure))
+def _discard(folder: Path) -> None:
+    """Sterge un folder abia creat de noi, ramas incomplet."""
+    for item in folder.rglob("*"):
+        if item.is_file():
+            item.chmod(0o644)  # pe Windows, fisierele read-only nu pot fi sterse
+    shutil.rmtree(folder)
 
-    folder = _new_folder(Path(parent), name)
+
+def _write(folder: Path, source: Path, before: str, a, settings: Settings, fig) -> None:
     (folder / "original").mkdir()
     copy = folder / "original" / source.name
     shutil.copyfile(source, copy)
@@ -79,6 +79,22 @@ def save(source, settings: Settings, parent, name: str) -> Path:
         "jurnal": _journal(a), "avertismente": [asdict(p) for p in a.problems],
     }
     (folder / "proiect.json").write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def save(source, settings: Settings, parent, name: str) -> Path:
+    """Recalculeaza totul din fisier si scrie un folder nou. Nu suprascrie nimic."""
+    source = Path(source)
+    before = sha256(source)
+    a = analyze(source, settings)
+    require_ready(a)
+    fig = plot_fig1.build(a, plot_fig1.FigureOptions(**settings.figure))
+
+    folder = _new_folder(Path(parent), name)
+    try:
+        _write(folder, source, before, a, settings, fig)
+    except BaseException:
+        _discard(folder)
+        raise
     return folder
 
 

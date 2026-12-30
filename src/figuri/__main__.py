@@ -29,6 +29,8 @@ def autotest(folder) -> int:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     app = create_app()
+    raised = []
+    previous, sys.excepthook = sys.excepthook, lambda *error: raised.append("".join(traceback.format_exception(*error)))
     try:
         window = MainWindow(output_dir=folder / "rezultate")
         window.show()
@@ -46,11 +48,13 @@ def autotest(folder) -> int:
         window.save_page.save_button.click()
         shot("pas4.png")
         saved = window.saved_folder
-        ok = saved is not None and all((saved / f"figura1.{e}").stat().st_size > 1000 for e in ("svg", "pdf", "png"))
-        text = f"OK {saved}" if ok else f"ESEC {window.save_page.result.text()}"
+        ok = not raised and saved is not None and all((saved / f"figura1.{e}").stat().st_size > 1000 for e in ("svg", "pdf", "png"))
+        text = f"OK {saved}" if ok else "\n".join(["ESEC", window.save_page.result.text(), *raised])
         window.close()
     except Exception:
         ok, text = False, "ESEC\n" + traceback.format_exc()
+    finally:
+        sys.excepthook = previous
     (folder / "rezultat.txt").write_text(text, encoding="utf-8")
     return 0 if ok else 1
 

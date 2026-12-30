@@ -134,3 +134,14 @@ def test_legend_names_error_bars_and_n(write_csv):
     assert "2 technical wells" in one and "single experiment" in one
     many = report.legend(analyze(write_csv([well(), well(exp="EXP2", od=.3)]), Settings()))
     assert "2 independent experiments" in many
+
+
+def test_failed_save_leaves_no_partial_folder(example, tmp_path, monkeypatch):
+    from figuri import plot_fig1
+
+    def boom(*_):
+        raise OSError("disc plin")
+    monkeypatch.setattr(plot_fig1, "export", boom)
+    with pytest.raises(OSError, match="disc plin"):
+        project.save(example, Settings(), tmp_path / "out", "x")
+    assert not any((tmp_path / "out").iterdir())
