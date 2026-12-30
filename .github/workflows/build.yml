@@ -41,4 +41,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME dist/Figuri-OD600.exe dist/SHA256.txt --title "Figuri OD600 $env:GITHUB_REF_NAME" --notes "Descarca Figuri-OD600.exe si porneste-l cu dublu-click. Ghid: docs/ghid_utilizare.md"
+        run: |
+          gh release create $env:GITHUB_REF_NAME dist/Figuri-OD600.exe dist/SHA256.txt --title "Figuri OD600 $env:GITHUB_REF_NAME" --notes "Descarca Figuri-OD600.exe si porneste-l cu dublu-click. Ghid: docs/ghid_utilizare.md"
